@@ -2,15 +2,17 @@
 const D=window.QUIZ_DATA, all=[...D.mc,...D.tf];
 const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const labels={mc:'I. Trắc nghiệm',tf:'II. Đúng / Sai'};
-let state={phase:'intro',duration:40,deadline:0,idx:0,selected:{},first:{},solved:{},attempts:{},reviewIds:null,mode:'full',questionSet:'all',timeout:false};
+let state={phase:'intro',duration:40,deadline:0,idx:0,selected:{},first:{},solved:{},attempts:{},reviewIds:null,mode:'full',questionSet:'all',typeMode:'all',timeout:false};
 let ticker=null,flashTimer=null,continueTimer=null,blocked=false;
 function save(){try{localStorage.setItem('khtn6-v2',JSON.stringify(state))}catch(e){}}
 function restore(){try{const z=JSON.parse(localStorage.getItem('khtn6-v2')||'null');if(z&&z.phase&&z.first)state={...state,...z}}catch(e){} }
 function pool(){
- if(state.mode==='review'&&Array.isArray(state.reviewIds))return all.filter(q=>state.reviewIds.includes(q.id));
- if(state.questionSet==='photo')return all.filter(q=>q.photoSource);if(state.questionSet==='extended')return all.filter(q=>q.origin==='extended');
- if(state.questionSet==='all')return all;
- return all.filter(q=>q.origin!=='extended');
+ let arr=all;
+ if(state.mode==='review'&&Array.isArray(state.reviewIds))arr=all.filter(q=>state.reviewIds.includes(q.id));
+ else if(state.questionSet==='photo')arr=all.filter(q=>q.photoSource);
+ else if(state.questionSet==='extended')arr=all.filter(q=>q.origin==='extended');
+ else if(state.questionSet==='original')arr=all.filter(q=>q.origin!=='extended');
+ return state.typeMode==='mc'?arr.filter(q=>q.section==='mc'):state.typeMode==='tf'?arr.filter(q=>q.section==='tf'):arr;
 }
 function key(q){return q.id}
 function finished(q){return state.solved[key(q)]===true}
@@ -20,7 +22,7 @@ function answered(){return pool().filter(q=>started(q)).length}
 function firstWrong(){return pool().filter(q=>state.first[q.id]===false)}
 function pending(){return pool().filter(q=>!started(q))}
 function phase(name){['intro','quiz','result'].forEach(p=>$(p).classList.toggle('hidden',p!==name));$('resultExit').classList.toggle('hidden',name!=='result');state.phase=name;save();window.scrollTo({top:0,behavior:'smooth'})}
-function begin(ids=null){clearInterval(ticker);clearTimeout(flashTimer);clearTimeout(continueTimer);const chosen=ids?state.questionSet:$('setMode').value;state={phase:'quiz',duration:Number($('duration').value)||40,deadline:Date.now()+(Number($('duration').value)||40)*60000,idx:0,selected:{},first:{},solved:{},attempts:{},mode:ids?'review':'full',reviewIds:ids,questionSet:chosen,timeout:false};blocked=false;if(window.history && location.hash!=='#dang-lam'){history.pushState({khtnExam:true},'',location.pathname+location.search+'#dang-lam')}phase('quiz');render();tick();ticker=setInterval(tick,500)}
+function begin(ids=null){clearInterval(ticker);clearTimeout(flashTimer);clearTimeout(continueTimer);const chosen=ids?state.questionSet:$('setMode').value;state={phase:'quiz',duration:Number($('duration').value)||40,deadline:Date.now()+(Number($('duration').value)||40)*60000,idx:0,selected:{},first:{},solved:{},attempts:{},mode:ids?'review':'full',reviewIds:ids,questionSet:chosen,typeMode:$('typeMode').value,timeout:false};blocked=false;if(window.history && location.hash!=='#dang-lam'){history.pushState({khtnExam:true},'',location.pathname+location.search+'#dang-lam')}phase('quiz');render();tick();ticker=setInterval(tick,500)}
 function tick(){if(state.phase!=='quiz')return;let rem=Math.max(0,Math.ceil((state.deadline-Date.now())/1000));$('timer').textContent=String(Math.floor(rem/60)).padStart(2,'0')+':'+String(rem%60).padStart(2,'0');$('timer').className='timer'+(rem<=60?' urgent':rem<=300?' warn':'');if(rem===0){state.timeout=true;end()}}
 function notify(message,type='fail'){clearTimeout(flashTimer);const t=$('toast');t.textContent=message;t.className='toast show '+type;flashTimer=setTimeout(()=>t.className='toast',2200)}
 function imagePath(name){return 'assets/'+encodeURIComponent(name)}
@@ -54,15 +56,15 @@ $('toggleEssays').onclick=()=>{$('essayList').classList.toggle('hidden');$('togg
  clearInterval(ticker);clearTimeout(flashTimer);clearTimeout(continueTimer);blocked=false;
  if(window.history&&location.hash==='#dang-lam')history.replaceState({khtnHome:true},'',location.pathname+location.search);
  state.mode='full';state.reviewIds=null;phase('intro');
- if(['original','extended','photo','all'].includes(state.questionSet))$('setMode').value=state.questionSet;
+ if(['original','extended','photo','all'].includes(state.questionSet))$('setMode').value=state.questionSet;if(['all','mc','tf'].includes(state.typeMode))$('typeMode').value=state.typeMode;
  syncStartButton();
 }
 function goEssays(){goHome();if($('essayList').classList.contains('hidden'))$('toggleEssays').click();$('essay').scrollIntoView({behavior:'smooth',block:'start'})}
-$('start').onclick=()=>begin();
+$('introEssays').onclick=goEssays;$('start').onclick=()=>begin();
 $('switchSet').onclick=goHome;
 $('quizEssays').onclick=goEssays;
 $('resultHome').onclick=goHome;
 $('resultEssays').onclick=goEssays;
 window.addEventListener('popstate',()=>{if(state.phase==='quiz'||state.phase==='result')goHome()});
-$('setMode').onchange=syncStartButton;function syncStartButton(){const k=$('setMode').value;const words=k==='all'?'Bắt đầu làm bộ tổng hợp 164 ý →':k==='photo'?'Bắt đầu làm 36 ý từ ảnh mới →':k==='extended'?'Bắt đầu làm 108 ý mở rộng →':'Bắt đầu làm 56 ý đề gốc →';$('start').textContent=words}showEssays();restore();const qs=new URLSearchParams(location.search);if(['all','extended','photo','original'].includes(qs.get('set'))){clearInterval(ticker);state.phase='intro';state.questionSet=qs.get('set');state.mode='full';state.reviewIds=null}if(['original','extended','photo','all'].includes(state.questionSet))$('setMode').value=state.questionSet;syncStartButton();if([...$('duration').options].some(o=>+o.value===state.duration))$('duration').value=String(state.duration);if(state.phase==='quiz'){phase('quiz');render();tick();ticker=setInterval(tick,500)}else if(state.phase==='result'){phase('result');showResult()}else phase('intro');
+$('setMode').onchange=syncStartButton;$('typeMode').onchange=syncStartButton;function syncStartButton(){const k=$('setMode').value;const source=k==='photo'?all.filter(q=>q.photoSource):k==='extended'?all.filter(q=>q.origin==='extended'):k==='original'?all.filter(q=>q.origin!=='extended'):all;const type=$('typeMode').value;const count=source.filter(q=>type==='all'||q.section===type).length;$('start').textContent='Bắt đầu '+count+' '+(type==='mc'?'câu trắc nghiệm':type==='tf'?'ý Đúng/Sai':'câu / ý')+' →'}showEssays();restore();const qs=new URLSearchParams(location.search);if(['all','extended','photo','original'].includes(qs.get('set'))){clearInterval(ticker);state.phase='intro';state.questionSet=qs.get('set');state.mode='full';state.reviewIds=null}if(['original','extended','photo','all'].includes(state.questionSet))$('setMode').value=state.questionSet;if(['all','mc','tf'].includes(state.typeMode))$('typeMode').value=state.typeMode;syncStartButton();if([...$('duration').options].some(o=>+o.value===state.duration))$('duration').value=String(state.duration);if(state.phase==='quiz'){phase('quiz');render();tick();ticker=setInterval(tick,500)}else if(state.phase==='result'){phase('result');showResult()}else phase('intro');
 document.addEventListener('keydown',e=>{if(state.phase!=='quiz'||blocked||e.target.matches('button,input,select,textarea'))return;const q=pool()[state.idx];if(['1','2','3','4'].includes(e.key)){const i=+e.key-1;if(i<(q.section==='tf'?2:4)){state.selected[q.id]=i;save();render()}}if(e.key==='Enter')check();if(e.key==='ArrowLeft')jump(state.idx-1);if(e.key==='ArrowRight')jump(state.idx+1)})
