@@ -28,8 +28,8 @@ function notify(message,type='fail'){clearTimeout(flashTimer);const t=$('toast')
 function imagePath(name){return 'assets/'+encodeURIComponent(name)}
 function jump(i){if(blocked)return;const ar=pool();if(i<0||i>=ar.length)return;clearTimeout(continueTimer);state.idx=i;save();render();window.scrollTo({top:0,behavior:'smooth'})}
 function nextOpen(){const ar=pool();let i=state.idx+1;while(i<ar.length&&finished(ar[i]))i++;if(i>=ar.length)i=ar.findIndex(q=>!finished(q));if(i<0){end();return}jump(i)}
-function render(){if(state.phase!=='quiz')return;const ar=pool(),q=ar[state.idx];if(!q){end();return}$('modeLabel').textContent=state.mode==='review'?'↻ Luyện lại câu cần ôn':state.questionSet==='extended'?'● Luyện mở rộng':state.questionSet==='all'?'● Đề tổng hợp':'● Đề cương gốc';$('progressText').textContent=answered()+'/'+ar.length+' ý đã thử';$('progressBar').style.width=(100*answered()/ar.length)+'%';
- const isTF=q.section==='tf';const head=(q.photoSource?'Bài ảnh mới · ':q.origin==='extended'?'Mở rộng · ':'Đề gốc · ')+(q.section==='mc'?`Câu ${q.n}`:`Câu ${q.group}, ý ${q.part}`);
+function render(){if(state.phase!=='quiz')return;const ar=pool(),q=ar[state.idx];if(!q){end();return}$('modeLabel').textContent=state.mode==='review'?'↻ Luyện lại câu cần ôn':state.questionSet==='photo'?'● Bài từ ảnh mới':state.questionSet==='extended'?'● Luyện mở rộng':state.questionSet==='all'?'● Đề tổng hợp':'● Đề cương gốc';$('progressText').textContent=answered()+'/'+ar.length+' ý đã thử';$('progressBar').style.width=(100*answered()/ar.length)+'%';
+ const isTF=q.section==='tf';const head=(q.photoSource?'Bài ảnh mới · ':q.photoSource?'Ảnh mới · ':q.origin==='extended'?'Mở rộng · ':'Đề gốc · ')+(q.section==='mc'?`Câu ${q.n}`:`Câu ${q.group}, ý ${q.part}`);
  const opts=isTF?['Đúng','Sai']:q.opts;
  const selected=state.selected[q.id];
  const optHTML=opts.map((o,i)=>`<button class="opt ${selected===i?'active':''}" data-val="${i}" aria-pressed="${selected===i}"><span class="letter">${isTF?(i===0?'Đ':'S'):String.fromCharCode(65+i)}</span><span>${esc(o)}</span></button>`).join('');
